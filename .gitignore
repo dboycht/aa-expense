@@ -1,0 +1,13 @@
+# Android / Gradle
+.gradle/
+build/
+local.properties
+captures/
+.cxx/
+*.iml
+.idea/
+*.apk
+*.aab
+
+# macOS
+.DS_Store
