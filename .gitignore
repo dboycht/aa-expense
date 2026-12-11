@@ -11,3 +11,6 @@ captures/
 
 # macOS
 .DS_Store
+
+# 发版产物（附件走 Release，不进源码）
+dist/
