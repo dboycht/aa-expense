@@ -139,11 +139,20 @@ fun SettlementScreen(
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     Spacer(Modifier.height(6.dp))
-                    Text(
-                        "总支出 ${formatYuan(result.totalCents)} · ${scene.expenses.size} 笔 · ${scene.people.size} 人",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
-                    )
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        AnimatedYuan(
+                            cents = result.totalCents,
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "· ${scene.expenses.size} 笔 · ${scene.people.size} 人",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                    }
                 }
             }
 
@@ -169,6 +178,7 @@ fun SettlementScreen(
                         transfer = transfer,
                         fromName = scene.nameOf(transfer.fromId),
                         toName = scene.nameOf(transfer.toId),
+                        modifier = Modifier.appearSlide(index),
                     )
                 }
             }
@@ -185,6 +195,7 @@ fun SettlementScreen(
                         BalanceRow(
                             name = scene.nameOf(balance.personId),
                             balance = balance,
+                            modifier = Modifier.appearSlide(result.transfers.size + index),
                         )
                         if (index != result.balances.lastIndex) {
                             HorizontalDivider(
@@ -225,9 +236,15 @@ fun SettlementScreen(
 }
 
 @Composable
-private fun TransferRow(index: Int, transfer: Transfer, fromName: String, toName: String) {
+private fun TransferRow(
+    index: Int,
+    transfer: Transfer,
+    fromName: String,
+    toName: String,
+    modifier: Modifier = Modifier,
+) {
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(bottom = 10.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -263,10 +280,10 @@ private fun TransferRow(index: Int, transfer: Transfer, fromName: String, toName
 }
 
 @Composable
-private fun BalanceRow(name: String, balance: PersonBalance) {
+private fun BalanceRow(name: String, balance: PersonBalance, modifier: Modifier = Modifier) {
     val net = balance.netCents
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -279,19 +296,30 @@ private fun BalanceRow(name: String, balance: PersonBalance) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(
-            text = when {
-                net > 0 -> "应收 ${formatYuan(net)}"
-                net < 0 -> "应付 ${formatYuan(-net)}"
-                else -> "已结清"
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = when {
-                net > 0 -> MaterialTheme.colorScheme.primary
-                net < 0 -> MaterialTheme.colorScheme.error
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
+        Column(horizontalAlignment = Alignment.End) {
+            if (net == 0L) {
+                Text(
+                    "已结清",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    if (net > 0) "应收" else "应付",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                AnimatedYuan(
+                    cents = if (net > 0) net else -net,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (net > 0) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                )
+            }
+        }
     }
 }

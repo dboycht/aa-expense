@@ -1,8 +1,19 @@
 package com.mizuki.aabook.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +79,16 @@ fun SceneDetailScreen(
 ) {
     var pendingDelete by remember { mutableStateOf<Expense?>(null) }
     var confirmSceneDelete by remember { mutableStateOf(false) }
+    val fabInteraction = remember { MutableInteractionSource() }
+    val fabPressed by fabInteraction.collectIsPressedAsState()
+    val fabScale by animateFloatAsState(
+        targetValue = if (fabPressed) 0.93f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "fabScale",
+    )
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -101,12 +123,23 @@ fun SceneDetailScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onAddExpense,
+                interactionSource = fabInteraction,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = fabScale
+                    scaleY = fabScale
+                },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 text = { Text("记一笔") },
             )
         },
         bottomBar = {
-            if (scene.expenses.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = scene.expenses.isNotEmpty(),
+                enter = slideInVertically(animationSpec = tween(durationMillis = 300)) { height -> height } +
+                    fadeIn(animationSpec = tween(durationMillis = 200)),
+                exit = slideOutVertically(animationSpec = tween(durationMillis = 240)) { height -> height } +
+                    fadeOut(animationSpec = tween(durationMillis = 160)),
+            ) {
                 Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
                     Button(
                         onClick = onSettle,
@@ -144,6 +177,7 @@ fun SceneDetailScreen(
                         ExpenseRow(
                             expense = expense,
                             scene = scene,
+                            modifier = Modifier.animateItem(),
                             onClick = { onEditExpense(expense.id) },
                             onLongClick = { pendingDelete = expense },
                         )
@@ -188,20 +222,27 @@ private fun SummaryCard(scene: Scene) {
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
             )
             Spacer(Modifier.height(2.dp))
-            Text(
-                formatYuan(scene.totalCents),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
+            AnimatedYuan(
+                cents = scene.totalCents,
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                 Stat("成员", "${scene.people.size} 人")
                 Stat("笔数", "${scene.expenses.size} 笔")
-                Stat(
-                    "人均",
-                    formatYuan(if (scene.people.isEmpty()) 0 else scene.totalCents / scene.people.size),
-                )
+                Column {
+                    Text(
+                        "人均",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f),
+                    )
+                    AnimatedYuan(
+                        cents = if (scene.people.isEmpty()) 0 else scene.totalCents / scene.people.size,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
             }
         }
     }
@@ -229,11 +270,12 @@ private fun Stat(label: String, value: String) {
 private fun ExpenseRow(
     expense: Expense,
     scene: Scene,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

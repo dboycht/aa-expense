@@ -4,6 +4,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +49,15 @@ private sealed interface Screen {
     data class Settlement(val sceneId: String) : Screen
 }
 
+/** 层级用来决定页面过渡的方向：往里走从右边进，退回来从左边进。 */
+private fun Screen.depth(): Int = when (this) {
+    is Screen.SceneList -> 0
+    is Screen.SceneDetail -> 1
+    is Screen.SceneEditor -> if (sceneId == null) 1 else 2
+    is Screen.ExpenseEditor -> 2
+    is Screen.Settlement -> 2
+}
+
 @Composable
 private fun AppRoot(store: AppStore) {
     val data by store.data.collectAsState()
@@ -60,89 +77,106 @@ private fun AppRoot(store: AppStore) {
 
     BackHandler(enabled = screen != Screen.SceneList) { goBack() }
 
-    when (val current = screen) {
-        is Screen.SceneList -> SceneListScreen(
-            scenes = data.scenes,
-            onOpen = { screen = Screen.SceneDetail(it) },
-            onCreate = { screen = Screen.SceneEditor(null) },
-            onDelete = { store.deleteScene(it) },
-        )
-
-        is Screen.SceneDetail -> {
-            val scene = data.scenes.firstOrNull { it.id == current.sceneId }
-            if (scene == null) {
-                LaunchedEffect(current.sceneId) { screen = Screen.SceneList }
-            } else {
-                SceneDetailScreen(
-                    scene = scene,
-                    onBack = { goBack() },
-                    onEditScene = { screen = Screen.SceneEditor(scene.id) },
-                    onAddExpense = { screen = Screen.ExpenseEditor(scene.id, null) },
-                    onEditExpense = { screen = Screen.ExpenseEditor(scene.id, it) },
-                    onDeleteExpense = { store.deleteExpense(scene.id, it) },
-                    onSettle = { screen = Screen.Settlement(scene.id) },
-                    onDeleteScene = {
-                        store.deleteScene(scene.id)
-                        screen = Screen.SceneList
-                    },
-                )
-            }
-        }
-
-        is Screen.SceneEditor -> {
-            val editing = current.sceneId?.let { id -> data.scenes.firstOrNull { it.id == id } }
-            SceneEditorScreen(
-                existing = editing,
-                onBack = { goBack() },
-                onSave = { updated ->
-                    if (editing == null) {
-                        store.addScene(updated)
-                        screen = Screen.SceneDetail(updated.id)
-                    } else {
-                        store.updateScene(updated)
-                        screen = Screen.SceneDetail(updated.id)
-                    }
-                },
+    AnimatedContent(
+        targetState = screen,
+        transitionSpec = {
+            val forward = targetState.depth() >= initialState.depth()
+            val direction = if (forward) 1 else -1
+            val enter = slideInHorizontally(
+                animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                initialOffsetX = { width -> direction * width / 5 },
+            ) + fadeIn(animationSpec = tween(durationMillis = 220))
+            val exit = slideOutHorizontally(
+                animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                targetOffsetX = { width -> -direction * width / 5 },
+            ) + fadeOut(animationSpec = tween(durationMillis = 180))
+            enter togetherWith exit
+        },
+        label = "screen",
+    ) { target ->
+        when (target) {
+            is Screen.SceneList -> SceneListScreen(
+                scenes = data.scenes,
+                onOpen = { screen = Screen.SceneDetail(it) },
+                onCreate = { screen = Screen.SceneEditor(null) },
+                onDelete = { store.deleteScene(it) },
             )
-        }
 
-        is Screen.ExpenseEditor -> {
-            val scene = data.scenes.firstOrNull { it.id == current.sceneId }
-            if (scene == null) {
-                LaunchedEffect(current.sceneId) { screen = Screen.SceneList }
-            } else {
-                val existing = current.expenseId?.let { id -> scene.expenses.firstOrNull { it.id == id } }
-                ExpenseEditScreen(
-                    scene = scene,
-                    existing = existing,
+            is Screen.SceneDetail -> {
+                val scene = data.scenes.firstOrNull { it.id == target.sceneId }
+                if (scene == null) {
+                    LaunchedEffect(target.sceneId) { screen = Screen.SceneList }
+                } else {
+                    SceneDetailScreen(
+                        scene = scene,
+                        onBack = { goBack() },
+                        onEditScene = { screen = Screen.SceneEditor(scene.id) },
+                        onAddExpense = { screen = Screen.ExpenseEditor(scene.id, null) },
+                        onEditExpense = { screen = Screen.ExpenseEditor(scene.id, it) },
+                        onDeleteExpense = { store.deleteExpense(scene.id, it) },
+                        onSettle = { screen = Screen.Settlement(scene.id) },
+                        onDeleteScene = {
+                            store.deleteScene(scene.id)
+                            screen = Screen.SceneList
+                        },
+                    )
+                }
+            }
+
+            is Screen.SceneEditor -> {
+                val editing = target.sceneId?.let { id -> data.scenes.firstOrNull { it.id == id } }
+                SceneEditorScreen(
+                    existing = editing,
                     onBack = { goBack() },
-                    onSave = { expense ->
-                        store.upsertExpense(scene.id, expense)
-                        screen = Screen.SceneDetail(scene.id)
-                    },
-                    onDelete = if (existing == null) {
-                        null
-                    } else {
-                        {
-                            store.deleteExpense(scene.id, existing.id)
-                            screen = Screen.SceneDetail(scene.id)
+                    onSave = { updated ->
+                        if (editing == null) {
+                            store.addScene(updated)
+                        } else {
+                            store.updateScene(updated)
                         }
+                        screen = Screen.SceneDetail(updated.id)
                     },
-                    snackbar = snackbar,
                 )
             }
-        }
 
-        is Screen.Settlement -> {
-            val scene = data.scenes.firstOrNull { it.id == current.sceneId }
-            if (scene == null) {
-                LaunchedEffect(current.sceneId) { screen = Screen.SceneList }
-            } else {
-                SettlementScreen(
-                    scene = scene,
-                    onBack = { goBack() },
-                    snackbar = snackbar,
-                )
+            is Screen.ExpenseEditor -> {
+                val scene = data.scenes.firstOrNull { it.id == target.sceneId }
+                if (scene == null) {
+                    LaunchedEffect(target.sceneId) { screen = Screen.SceneList }
+                } else {
+                    val existing = target.expenseId?.let { id -> scene.expenses.firstOrNull { it.id == id } }
+                    ExpenseEditScreen(
+                        scene = scene,
+                        existing = existing,
+                        onBack = { goBack() },
+                        onSave = { expense ->
+                            store.upsertExpense(scene.id, expense)
+                            screen = Screen.SceneDetail(scene.id)
+                        },
+                        onDelete = if (existing == null) {
+                            null
+                        } else {
+                            {
+                                store.deleteExpense(scene.id, existing.id)
+                                screen = Screen.SceneDetail(scene.id)
+                            }
+                        },
+                        snackbar = snackbar,
+                    )
+                }
+            }
+
+            is Screen.Settlement -> {
+                val scene = data.scenes.firstOrNull { it.id == target.sceneId }
+                if (scene == null) {
+                    LaunchedEffect(target.sceneId) { screen = Screen.SceneList }
+                } else {
+                    SettlementScreen(
+                        scene = scene,
+                        onBack = { goBack() },
+                        snackbar = snackbar,
+                    )
+                }
             }
         }
     }

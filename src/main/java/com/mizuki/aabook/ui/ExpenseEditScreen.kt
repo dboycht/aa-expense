@@ -3,6 +3,13 @@ package com.mizuki.aabook.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -347,8 +354,20 @@ fun ExpenseEditScreen(
             }
             Spacer(Modifier.height(10.dp))
 
-            when (mode) {
-                SplitMode.EQUAL -> {
+            AnimatedContent(
+                targetState = mode,
+                transitionSpec = {
+                    (fadeIn(animationSpec = tween(durationMillis = 220)) +
+                        slideInVertically(animationSpec = tween(durationMillis = 260)) { height -> height / 6 }) togetherWith
+                        fadeOut(animationSpec = tween(durationMillis = 140))
+                },
+                label = "splitMode",
+            ) { currentMode ->
+                // AnimatedContent 的内容容器是层叠式的，分支里必须自己包一层 Column，
+                // 否则份额 / 金额的多行会画在同一位置。
+                Column {
+                    when (currentMode) {
+                        SplitMode.EQUAL -> {
                     if (chosen.isNotEmpty() && amount != null && amount > 0) {
                         val perHead = splitEqual(amount, chosen.map { it.id }).values
                         val low = perHead.minOrNull() ?: 0L
@@ -457,6 +476,8 @@ fun ExpenseEditScreen(
                     }
                 }
             }
+            }
+            }
 
             Spacer(Modifier.height(20.dp))
             SectionTitle("备注")
@@ -519,13 +540,20 @@ fun ExpenseEditScreen(
                 }
             }
 
-            error?.let {
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    it,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+            AnimatedVisibility(
+                visible = error != null,
+                enter = fadeIn(animationSpec = tween(durationMillis = 200)) +
+                    slideInVertically(animationSpec = tween(durationMillis = 240)) { height -> height / 3 },
+                exit = fadeOut(animationSpec = tween(durationMillis = 150)),
+            ) {
+                Column {
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        error ?: "",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
 
             Spacer(Modifier.height(28.dp))
