@@ -46,7 +46,7 @@ $HOME/Library/Android/sdk/platform-tools/adb install -r build/outputs/apk/debug/
 | 项 | 值 |
 | --- | --- |
 | 语言 / UI | Kotlin + Jetpack Compose（Material 3） |
-| 版本 | 1.0.2（`versionName`，本文件与 `build.gradle.kts` 一致） |
+| 版本 | 1.0.3（`versionName`，本文件与 `build.gradle.kts` 一致） |
 | minSdk / targetSdk | 26 / 37 |
 | 编译 SDK | android-37.2（`compileSdkMinor`，Compose 1.13 要求 ≥ 37.1） |
 | AGP / Kotlin / Compose BOM | 9.5.3（内置 Kotlin，KGP 2.5.0）/ 2.5.0 / 2026.12.00 |
@@ -92,6 +92,11 @@ aa-expense/
 - 列表 ↔ 详情 ↔ 结算的过渡帧能看到前后两屏同时带位移和透明度变化，前进 / 返回方向相反。
 - 结算页的转账条目与每人明细逐条出现，不是一次性全部渲染。
 - 「怎么分」三态切换时面板淡入上滑，且三个分法面板的行不再重叠（这是 1.0.2 修掉的布局问题）。
+
+1.0.3 用「逐帧平均亮度」核对深色模式：
+
+- 开 `animator_duration_scale=5` 把过渡放慢 5 倍，录屏后逐帧测屏幕中部亮度：修复前 4 → 96 → 0（明显闪白），修复后 4 → 0 全程平稳；浅色模式 252 → 255 也没有暗闪。
+- 深色模式下场景列表、详情、记一笔、结算四屏均无浅色残留，状态栏图标可见。
 
 ## 已知限制
 

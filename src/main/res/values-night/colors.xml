@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色模式下的窗口底色，必须跟 Compose 的 DarkColors.background 对齐，
+         否则页面过渡 / 冷启动时透出的窗口背景会是一层刺眼的白。 -->
+    <color name="window_bg">#0B1211</color>
+</resources>

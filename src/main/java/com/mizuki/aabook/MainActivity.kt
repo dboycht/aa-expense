@@ -12,6 +12,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.mizuki.aabook.ui.AABookTheme
 import com.mizuki.aabook.ui.ExpenseEditScreen
 import com.mizuki.aabook.ui.SceneDetailScreen
@@ -77,23 +82,30 @@ private fun AppRoot(store: AppStore) {
 
     BackHandler(enabled = screen != Screen.SceneList) { goBack() }
 
-    AnimatedContent(
-        targetState = screen,
-        transitionSpec = {
-            val forward = targetState.depth() >= initialState.depth()
-            val direction = if (forward) 1 else -1
-            val enter = slideInHorizontally(
-                animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
-                initialOffsetX = { width -> direction * width / 5 },
-            ) + fadeIn(animationSpec = tween(durationMillis = 220))
-            val exit = slideOutHorizontally(
-                animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
-                targetOffsetX = { width -> -direction * width / 5 },
-            ) + fadeOut(animationSpec = tween(durationMillis = 180))
-            enter togetherWith exit
-        },
-        label = "screen",
-    ) { target ->
+    // 在过渡层下面垫一层应用自己的背景色：旧页淡出、新页滑入时透出的是这层，
+    // 而不是窗口背景（深色模式下窗口背景一度是白的，会闪白）。
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        AnimatedContent(
+            targetState = screen,
+            transitionSpec = {
+                val forward = targetState.depth() >= initialState.depth()
+                val direction = if (forward) 1 else -1
+                val enter = slideInHorizontally(
+                    animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                    initialOffsetX = { width -> direction * width / 5 },
+                ) + fadeIn(animationSpec = tween(durationMillis = 220))
+                val exit = slideOutHorizontally(
+                    animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                    targetOffsetX = { width -> -direction * width / 5 },
+                ) + fadeOut(animationSpec = tween(durationMillis = 180))
+                enter togetherWith exit
+            },
+            label = "screen",
+        ) { target ->
         when (target) {
             is Screen.SceneList -> SceneListScreen(
                 scenes = data.scenes,
@@ -180,4 +192,6 @@ private fun AppRoot(store: AppStore) {
             }
         }
     }
+    }
 }
+
